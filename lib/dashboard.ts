@@ -1,4 +1,3 @@
-'use server';
 import { getDb } from './db';
 
 export interface DashboardStats {
@@ -24,54 +23,63 @@ function monthBounds(offsetMonths = 0) {
   return { start, end };
 }
 
-export async function getDashboardStats(): Promise<DashboardStats> {
+export async function getDashboardStats(periodStart?: string, periodEnd?: string): Promise<DashboardStats> {
   const db = getDb();
   const { start, end } = monthBounds(0);
+  const s = periodStart ?? start;
+  const e = periodEnd   ?? end;
 
-  const bal    = db.prepare(`SELECT COALESCE(SUM(credit),0)-COALESCE(SUM(debit),0) as v FROM bank_transactions`).get() as {v:number};
-  const rev    = db.prepare(`SELECT COALESCE(SUM(credit),0) as v FROM bank_transactions WHERE date>=? AND date<=? AND credit>0`).get(start,end) as {v:number};
-  const exp    = db.prepare(`SELECT COALESCE(SUM(amount),0) as v FROM expenses WHERE date>=? AND date<=?`).get(start,end) as {v:number};
-  const cnt    = db.prepare(`SELECT COUNT(*) as v FROM expenses WHERE date>=? AND date<=?`).get(start,end) as {v:number};
-  const flags  = db.prepare(`SELECT COUNT(*) as v FROM expenses WHERE flagged=1`).get() as {v:number};
-  const hst    = db.prepare(`SELECT COALESCE(SUM(CASE WHEN type='collected' THEN hst_amount ELSE 0 END),0) as c, COALESCE(SUM(CASE WHEN type='paid' THEN hst_amount ELSE 0 END),0) as p FROM hst_ledger`).get() as {c:number;p:number};
+  const bal   = await db.get(`SELECT COALESCE(SUM(credit),0)-COALESCE(SUM(debit),0) as v FROM bank_transactions WHERE date>=$1 AND date<=$2`, [s, e]);
+  const rev   = await db.get(`SELECT COALESCE(SUM(credit),0) as v FROM bank_transactions WHERE date>=$1 AND date<=$2 AND credit>0`, [s, e]);
+  const exp   = await db.get(`SELECT COALESCE(SUM(amount),0) as v FROM expenses WHERE date>=$1 AND date<=$2`, [s, e]);
+  const cnt   = await db.get(`SELECT COUNT(*) as v FROM expenses WHERE date>=$1 AND date<=$2`, [s, e]);
+  const flags = await db.get(`SELECT COUNT(*) as v FROM expenses WHERE flagged=1`);
+  const hst   = await db.get(`SELECT COALESCE(SUM(CASE WHEN type='collected' THEN hst_amount ELSE 0 END),0) as c, COALESCE(SUM(CASE WHEN type='paid' THEN hst_amount ELSE 0 END),0) as p FROM hst_ledger WHERE date>=$1 AND date<=$2`, [s, e]);
 
   return {
-    totalBalance: bal.v||0, monthlyRevenue: rev.v||0, monthlyExpenses: exp.v||0,
-    hstCollected: hst.c||0, hstPaid: hst.p||0, hstNetOwing: (hst.c||0)-(hst.p||0),
-    expenseCount: cnt.v||0, flaggedCount: flags.v||0,
+    totalBalance: parseFloat(bal?.v || 0), monthlyRevenue: parseFloat(rev?.v || 0),
+    monthlyExpenses: parseFloat(exp?.v || 0),
+    hstCollected: parseFloat(hst?.c || 0), hstPaid: parseFloat(hst?.p || 0),
+    hstNetOwing: parseFloat(hst?.c || 0) - parseFloat(hst?.p || 0),
+    expenseCount: parseInt(cnt?.v || 0), flaggedCount: parseInt(flags?.v || 0),
   };
 }
 
 export async function getRecentExpenses(limit = 12) {
   const db = getDb();
-  return db.prepare(`SELECT id,date,vendor,amount,category,business_personal as scope,hst_amount,flagged FROM expenses ORDER BY date DESC LIMIT ?`).all(limit) as {
-    id:number; date:string; vendor:string; amount:number; category:string;
-    scope:string; hst_amount:number|null; flagged:number;
-  }[];
+  return db.query(
+    `SELECT id,date,vendor,amount,category,business_personal as scope,hst_amount,flagged FROM expenses ORDER BY date DESC LIMIT $1`,
+    [limit]
+  ) as Promise<{ id:number; date:string; vendor:string; amount:number; category:string; scope:string; hst_amount:number|null; flagged:number; }[]>;
 }
 
 export async function getRecentTransactions(limit = 10): Promise<RecentTransaction[]> {
   const db = getDb();
-  return db.prepare(`
+  return db.query(`
     SELECT bt.id, bt.date, bt.description,
-      COALESCE(bt.credit,bt.debit,0) as amount,
-      CASE WHEN bt.credit>0 THEN 'credit' ELSE 'debit' END as type,
-      e.category, COALESCE(e.flagged,0) as flagged
+      COALESCE(bt.credit, bt.debit, 0) as amount,
+      CASE WHEN bt.credit > 0 THEN 'credit' ELSE 'debit' END as type,
+      e.category, COALESCE(e.flagged, 0) as flagged
     FROM bank_transactions bt
-    LEFT JOIN expenses e ON bt.matched_expense_id=e.id
-    ORDER BY bt.date DESC LIMIT ?
-  `).all(limit) as RecentTransaction[];
+    LEFT JOIN expenses e ON bt.matched_expense_id::integer = e.id
+    ORDER BY bt.date DESC LIMIT $1
+  `, [limit]);
 }
 
 export async function getFlaggedItems(): Promise<FlaggedItem[]> {
   const db = getDb();
-  return db.prepare(`SELECT id,date,vendor,amount,category FROM expenses WHERE flagged=1 ORDER BY date DESC LIMIT 10`).all() as FlaggedItem[];
+  return db.query(`SELECT id,date,vendor,amount,category FROM expenses WHERE flagged=1 ORDER BY date DESC LIMIT 10`);
 }
 
-export async function getCategoryBreakdown(): Promise<CategoryTotal[]> {
+export async function getCategoryBreakdown(periodStart?: string, periodEnd?: string): Promise<CategoryTotal[]> {
   const db = getDb();
   const { start, end } = monthBounds(0);
-  return db.prepare(`SELECT category, SUM(amount) as total FROM expenses WHERE date>=? AND date<=? GROUP BY category ORDER BY total DESC`).all(start,end) as CategoryTotal[];
+  const s = periodStart ?? start;
+  const e = periodEnd   ?? end;
+  return db.query(
+    `SELECT category, SUM(amount) as total FROM expenses WHERE date>=$1 AND date<=$2 GROUP BY category ORDER BY total DESC`,
+    [s, e]
+  );
 }
 
 export async function getMonthlyTrend(): Promise<MonthlyPoint[]> {
@@ -80,9 +88,9 @@ export async function getMonthlyTrend(): Promise<MonthlyPoint[]> {
   for (let i = 5; i >= 0; i--) {
     const { start, end } = monthBounds(-i);
     const label = new Date(start).toLocaleDateString('en-CA', { month: 'short' });
-    const exp = db.prepare(`SELECT COALESCE(SUM(amount),0) as v FROM expenses WHERE date>=? AND date<=?`).get(start,end) as {v:number};
-    const rev = db.prepare(`SELECT COALESCE(SUM(credit),0) as v FROM bank_transactions WHERE date>=? AND date<=? AND credit>0`).get(start,end) as {v:number};
-    points.push({ month: label, expenses: exp.v||0, revenue: rev.v||0 });
+    const exp = await db.get(`SELECT COALESCE(SUM(amount),0) as v FROM expenses WHERE date>=$1 AND date<=$2`, [start, end]);
+    const rev = await db.get(`SELECT COALESCE(SUM(credit),0) as v FROM bank_transactions WHERE date>=$1 AND date<=$2 AND credit>0`, [start, end]);
+    points.push({ month: label, expenses: parseFloat(exp?.v || 0), revenue: parseFloat(rev?.v || 0) });
   }
   return points;
 }
@@ -90,5 +98,8 @@ export async function getMonthlyTrend(): Promise<MonthlyPoint[]> {
 export async function getMonthlyBreakdown() {
   const db = getDb();
   const { start, end } = monthBounds(0);
-  return db.prepare(`SELECT category, SUM(amount) as total FROM expenses WHERE date>=? AND date<=? GROUP BY category ORDER BY total DESC`).all(start,end) as {category:string;total:number}[];
+  return db.query(
+    `SELECT category, SUM(amount) as total FROM expenses WHERE date>=$1 AND date<=$2 GROUP BY category ORDER BY total DESC`,
+    [start, end]
+  ) as Promise<{category:string; total:number}[]>;
 }

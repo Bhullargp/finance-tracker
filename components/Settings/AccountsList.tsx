@@ -64,11 +64,11 @@ export default function AccountsList() {
   const handleEdit = (account: Account) => {
     setEditing(account);
     setFormData({
-      id: account.id,
+      id: String(account.id),
       bank: account.bank,
       name: account.name,
       type: account.type,
-      scope: account.scope,
+      scope: account.scope || '',
       description: account.description || '',
     });
     setShowForm(true);

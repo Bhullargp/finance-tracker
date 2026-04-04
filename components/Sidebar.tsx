@@ -1,127 +1,110 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
-/* ── SF-Symbol-style SVG Icons ─────────────────────────────── */
-const icons = {
-  dashboard: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
-      <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
-    </svg>
-  ),
-  expenses: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="5" width="20" height="14" rx="2"/>
-      <path d="M2 10h20"/><circle cx="12" cy="15" r="1.5"/>
-    </svg>
-  ),
-  transactions: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/>
-    </svg>
-  ),
-  receipts: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2V4a2 2 0 0 0-2-2z"/>
-      <path d="M8 10h8M8 14h5"/>
-    </svg>
-  ),
-  reports: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/>
-    </svg>
-  ),
-  settings: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="3"/>
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-    </svg>
-  ),
-  logo: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-      <rect width="24" height="24" rx="6" fill="url(#logoGrad)"/>
-      <path d="M7 17V8.5L12 6l5 2.5V17l-5 2-5-2z" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round"/>
-      <path d="M12 6v13M7 8.5l5 2.5 5-2.5" stroke="#fff" strokeWidth="1.2" strokeLinejoin="round"/>
-      <defs>
-        <linearGradient id="logoGrad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#007AFF"/><stop offset="1" stopColor="#5E5CE6"/>
-        </linearGradient>
-      </defs>
-    </svg>
-  ),
-};
-
-const nav = [
-  { name: 'Dashboard',     href: '/',             icon: 'dashboard' },
-  { name: 'Expenses',      href: '/expenses',      icon: 'expenses' },
-  { name: 'Transactions',  href: '/transactions',  icon: 'transactions' },
-  { name: 'Receipts',      href: '/receipts',      icon: 'receipts' },
-  { name: 'Reports',       href: '/reports',       icon: 'reports' },
-  { name: 'Settings',      href: '/settings',      icon: 'settings' },
-] as const;
+const NAV = [
+  { href: '/',              label: 'Dashboard',     icon: '◈' },
+  { href: '/transactions',  label: 'Transactions',  icon: '⇄' },
+  { href: '/review',        label: 'Review Queue',  icon: '◎', badge: true },
+  { href: '/expenses',      label: 'Expenses',      icon: '↓' },
+  { href: '/receipts',      label: 'Receipts',      icon: '🧾' },
+  { href: '/documents',     label: 'Documents',     icon: '🗂' },
+  { href: '/subscriptions', label: 'Subscriptions', icon: '↻' },
+  { href: '/search',        label: 'Search',        icon: '⌕' },
+  { href: '/reports',       label: 'Reports',       icon: '◫' },
+  { href: '/settings',      label: 'Settings',      icon: '⚙' },
+];
 
 export default function Sidebar() {
   const path = usePathname();
+  const [reviewCount, setReviewCount] = useState(0);
+
+  useEffect(() => {
+    const load = () =>
+      fetch('/api/review').then(r => r.json()).then(d => setReviewCount(d.count || 0)).catch(() => {});
+    load();
+    const iv = setInterval(load, 30000);
+    return () => clearInterval(iv);
+  }, []);
 
   return (
     <aside style={{
       position: 'fixed', left: 0, top: 0, bottom: 0, width: 'var(--sidebar-w)',
-      background: 'rgba(0,0,0,0.85)',
+      background: 'rgba(6,6,14,0.92)',
       backdropFilter: 'blur(32px) saturate(180%)',
       WebkitBackdropFilter: 'blur(32px) saturate(180%)',
       borderRight: '0.5px solid rgba(255,255,255,0.07)',
-      display: 'flex', flexDirection: 'column',
-      zIndex: 50,
+      display: 'flex', flexDirection: 'column', zIndex: 50,
     }}>
       {/* Logo */}
-      <div style={{ padding: '24px 20px 20px', borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ padding: '22px 18px 18px', borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {icons.logo}
+          <div style={{
+            width: 36, height: 36, borderRadius: 11,
+            background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 18, boxShadow: '0 0 24px rgba(99,102,241,0.45)',
+            flexShrink: 0,
+          }}>💎</div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: '-0.02em' }}>DM Finance</div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 1 }}>DM Transport</div>
+            <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.03em', lineHeight: 1, color: '#fff' }}>LifeVault</div>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', marginTop: 3, fontWeight: 500 }}>DM Transport</div>
           </div>
         </div>
       </div>
 
-      {/* Navigation */}
-      <nav style={{ flex: 1, padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {nav.map(item => {
-          const active = item.href === '/' ? path === '/' : path.startsWith(item.href);
+      {/* Nav */}
+      <nav style={{ flex: 1, padding: '10px 10px', display: 'flex', flexDirection: 'column', gap: 1, overflowY: 'auto' }}>
+        {NAV.map(({ href, label, icon, badge }) => {
+          const active = href === '/' ? path === '/' : (path || '').startsWith(href);
+          const count = badge ? reviewCount : 0;
           return (
-            <Link key={item.name} href={item.href} style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              padding: '9px 12px', borderRadius: 11,
-              fontSize: 13.5, fontWeight: active ? 600 : 450,
-              color: active ? '#fff' : 'rgba(255,255,255,0.5)',
-              background: active ? 'rgba(0,122,255,0.18)' : 'transparent',
-              border: active ? '0.5px solid rgba(0,122,255,0.28)' : '0.5px solid transparent',
-              boxShadow: active ? '0 0 20px rgba(0,122,255,0.12)' : 'none',
-              textDecoration: 'none',
-              transition: 'all 0.15s ease',
-            }}>
-              <span style={{ color: active ? '#007AFF' : 'rgba(255,255,255,0.35)', display: 'flex' }}>
-                {icons[item.icon as keyof typeof icons]}
-              </span>
-              {item.name}
+            <Link key={href} href={href} style={{ textDecoration: 'none' }}>
+              <div
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '8px 11px', borderRadius: 10, cursor: 'pointer',
+                  background: active ? 'rgba(99,102,241,0.18)' : 'transparent',
+                  border: `0.5px solid ${active ? 'rgba(99,102,241,0.32)' : 'transparent'}`,
+                  transition: 'all 0.12s',
+                }}
+                onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.045)'; }}
+                onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <span style={{ fontSize: 14, width: 18, textAlign: 'center', opacity: active ? 1 : 0.45, color: active ? '#818CF8' : '#fff' }}>
+                    {icon}
+                  </span>
+                  <span style={{ fontSize: 13, fontWeight: active ? 600 : 400, color: active ? '#818CF8' : 'rgba(255,255,255,0.55)' }}>
+                    {label}
+                  </span>
+                </div>
+                {badge && count > 0 && (
+                  <span style={{
+                    background: '#F59E0B', color: '#0A0A0F', borderRadius: 99,
+                    fontSize: 10, fontWeight: 800, padding: '1px 7px',
+                    minWidth: 20, textAlign: 'center', lineHeight: '16px',
+                  }}>{count > 99 ? '99+' : count}</span>
+                )}
+              </div>
             </Link>
           );
         })}
       </nav>
 
-      {/* Footer */}
-      <div style={{ padding: '16px 20px', borderTop: '0.5px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {/* User */}
+      <div style={{ padding: '14px 18px', borderTop: '0.5px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{
-            width: 32, height: 32, borderRadius: '50%',
-            background: 'linear-gradient(135deg,#007AFF,#5E5CE6)',
+            width: 30, height: 30, borderRadius: '50%',
+            background: 'linear-gradient(135deg,#6366F1,#8B5CF6)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 12, fontWeight: 700, color: '#fff',
+            fontSize: 13, fontWeight: 700, color: '#fff', flexShrink: 0,
           }}>G</div>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Gurneet</div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)' }}>Sole Proprietor</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>Gurneet</div>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)' }}>Sole Proprietor</div>
           </div>
         </div>
       </div>
